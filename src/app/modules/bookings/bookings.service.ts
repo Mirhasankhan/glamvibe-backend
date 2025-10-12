@@ -3,8 +3,12 @@ import config from "../../../config";
 import ApiError from "../../../errors/ApiErrors";
 import prisma from "../../../shared/prisma";
 import Stripe from "stripe";
+<<<<<<< HEAD
 import { createPaypalCheckout, getAccessToken, PAYPAL_API } from "../../../helpers/paypal";
 import axios from "axios";
+=======
+import { startOfYear, endOfYear } from "date-fns";
+>>>>>>> 1bdf99c27e699b8a5067d12ee41fe0102a9287dc
 
 const stripe = new Stripe(config.stripe.stripe_secret as string);
 
@@ -238,6 +242,75 @@ const cancelBookingFromDB = async (bookingId: string) => {
   };
 };
 
+const getMonthlyEarnings = async () => {
+  const currentYear = new Date().getFullYear();
+  const startDate = startOfYear(new Date(currentYear, 0, 1));
+  const endDate = endOfYear(new Date(currentYear, 11, 31));
+
+  const bookings = await prisma.booking.findMany({
+    where: {
+      createdAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+      // status: "COMPLETED",
+    },
+    select: {
+      createdAt: true,
+      price: true,
+    },
+  });
+
+  const monthlyRevenue: { [key: number]: number } = {};
+  for (let i = 0; i < 12; i++) {
+    monthlyRevenue[i] = 0;
+  }
+
+  bookings.forEach((booking) => {
+    const month = new Date(booking.createdAt).getMonth();
+    monthlyRevenue[month] += Number(booking.price) || 0;
+  });
+
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+
+  const chartData = monthNames.map((month, index) => ({
+    month,
+    revenue: monthlyRevenue[index],
+  }));
+
+  return chartData;
+};
+
+const getServiceWiseBookingCount = async () => {
+  const bookingCounts = await prisma.booking.groupBy({
+    by: ['serviceId'],
+    _count: {
+      serviceId: true,
+    }    
+  });
+ 
+  const serviceIds = bookingCounts.map((item) => item.serviceId); 
+  const services = await prisma.service.findMany({
+    where: {
+      id: { in: serviceIds },
+    },
+    select: {
+      id: true,
+      serviceName: true,
+    },
+  });
+  const serviceMap = new Map(services.map(s => [s.id, s.serviceName]));
+
+  return bookingCounts.map(item => ({
+    serviceName: serviceMap.get(item.serviceId) || 'Unknown',
+    totalBookings: item._count.serviceId,
+  }));
+};
+
+
 export const bookingService = {
   createBookingIntoDB,
   getAllBookingsFromDB,
@@ -245,4 +318,6 @@ export const bookingService = {
   getBookingsFromDB,
   confirmBookingFromDB,
   cancelBookingFromDB,
+  getMonthlyEarnings,
+  getServiceWiseBookingCount
 };

@@ -11,5 +11,7 @@ router.get("/admin-bookings", auth(UserRole.ADMIN), bookingController.getAllBook
 router.get("/details/:id", auth(UserRole.USER), bookingController.getBookingDetails);
 router.patch("/confirm/:id", bookingController.confirmBooking);
 router.patch("/cancel/:id", bookingController.cancelBooking);
+router.get("/earning/monthly", bookingController.monthlyEarnings)
+router.get("/service/count", bookingController.serviceBookings)
 
 export const bookingRoutes = router;

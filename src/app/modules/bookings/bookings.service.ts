@@ -3,6 +3,8 @@ import config from "../../../config";
 import ApiError from "../../../errors/ApiErrors";
 import prisma from "../../../shared/prisma";
 import Stripe from "stripe";
+import { createPaypalCheckout, getAccessToken, PAYPAL_API } from "../../../helpers/paypal";
+import axios from "axios";
 
 const stripe = new Stripe(config.stripe.stripe_secret as string);
 
@@ -35,6 +37,18 @@ const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
     );
   }
 
+  const checkoutResponse = await createPaypalCheckout(existingService.price);
+
+  const approvalLink = checkoutResponse.data.links.find(
+    (link: any) => link.rel === "approve"
+  )?.href;
+
+  if (!approvalLink) {
+    throw new Error(
+      "Approval URL not generated. Payment creation may have failed."
+    );
+  }
+
   const booking = await prisma.booking.create({
     data: {
       ...bookingData,
@@ -42,84 +56,43 @@ const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
     },
   });
 
-  return booking;
+  return {
+    booking,
+    approvalLink
+  };
 };
-// const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
-//   const user = await prisma.user.findUnique({
-//     where: { id: userId },
-//   });
-//   if (!user) {
-//     throw new ApiError(404, "User not found");
-//   }
-//   const existingService = await prisma.service.findUnique({
-//     where: { id: bookingData.serviceId },
-//   });
-//   if (!existingService) {
-//     throw new ApiError(404, "Service not found! Booking Failed.");
-//   }
 
-//   const conflictingBooking = await prisma.booking.findFirst({
-//     where: {
-//       serviceId: bookingData.serviceId,
-//       date: bookingData.date,
-//       status: { not: "CANCELLED" },
-//       OR: [
-//         {
-//           startTime: {
-//             lt: bookingData.endTime,
-//           },
-//           endTime: {
-//             gt: bookingData.startTime,
-//           },
-//         },
-//       ],
-//     },
-//   });
+const captureOrder = async (orderId: string) => {
+  const token = await getAccessToken();
 
-//   if (conflictingBooking) {
-//     throw new ApiError(
-//       409,
-//       "Time slot already booked. Please choose another slot."
-//     );
-//   }
+  const captureRes = await axios.post(
+    `${PAYPAL_API}/v2/checkout/orders/${orderId}/capture`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
 
-//   await stripe.paymentMethods.attach(bookingData.paymentMethodId, {
-//     customer: user.stripeCustomerId,
-//   });
-//   const paymentIntent = await stripe.paymentIntents.create({
-//     amount: bookingData.price * 100,
-//     currency: "usd",
-//     customer: user?.stripeCustomerId,
-//     confirm: true,
-//     payment_method: bookingData.paymentMethodId,
-//     automatic_payment_methods: {
-//       enabled: true,
-//       allow_redirects: "never",
-//     },
-//   });
+  const findBooking = await prisma.booking.findFirst({
+    where: { paypalOrderId: orderId },
+  });
 
-//   if (paymentIntent.status === "succeeded") {
-//     const booking = await prisma.booking.create({
-//       data: {
-//         ...bookingData,
-//         userId: userId,
-//         paymentIntentId: paymentIntent.id,
-//       },
-//     });
-//     await prisma.payment.create({
-//       data: {
-//         bookingId: booking.id,
-//         paymentMethodId: bookingData.paymentMethodId,
-//         paymentIntentId: paymentIntent.id,
-//         amount: booking.price,
-//         userId,
-//       },
-//     });
-//     return booking;
-//   } else {
-//     throw new ApiError(400, "Booking Failed");
-//   }
-// };
+  if (captureRes) {
+    await prisma.booking.update({
+      where: { id: findBooking?.id },
+      data: {
+        isPaymentConfirmed: true,
+      },
+    });
+  }
+
+  return;
+};
+
+
 const getBookingsFromDB = async (userId: string) => {
   const bookings = await prisma.booking.findMany({
     where: { userId },

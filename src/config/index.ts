@@ -28,5 +28,9 @@ export default {
   },
   stripe : {
     stripe_secret: process.env.STRIPE_SK
+  },
+  paypal : {
+    client_id: process.env.PAYPAL_CLIENT_ID,
+    client_secret: process.env.PAYPAL_CLIENT_SECRET
   }
 };

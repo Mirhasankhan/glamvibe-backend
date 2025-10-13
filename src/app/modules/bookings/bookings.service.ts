@@ -1,16 +1,13 @@
 import { Booking } from "@prisma/client";
-import config from "../../../config";
 import ApiError from "../../../errors/ApiErrors";
 import prisma from "../../../shared/prisma";
-import Stripe from "stripe";
-<<<<<<< HEAD
-import { createPaypalCheckout, getAccessToken, PAYPAL_API } from "../../../helpers/paypal";
+import {
+  createPaypalCheckout,
+  getAccessToken,
+  PAYPAL_API,
+} from "../../../helpers/paypal";
 import axios from "axios";
-=======
 import { startOfYear, endOfYear } from "date-fns";
->>>>>>> 1bdf99c27e699b8a5067d12ee41fe0102a9287dc
-
-const stripe = new Stripe(config.stripe.stripe_secret as string);
 
 const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
   const user = await prisma.user.findUnique({
@@ -42,6 +39,7 @@ const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
   }
 
   const checkoutResponse = await createPaypalCheckout(existingService.price);
+  console.log(checkoutResponse);
 
   const approvalLink = checkoutResponse.data.links.find(
     (link: any) => link.rel === "approve"
@@ -53,20 +51,20 @@ const createBookingIntoDB = async (userId: string, bookingData: Booking) => {
     );
   }
 
-  const booking = await prisma.booking.create({
+  await prisma.booking.create({
     data: {
       ...bookingData,
       userId: userId,
+      paypalOrderId: checkoutResponse.data.id,
     },
   });
 
   return {
-    booking,
-    approvalLink
+    approvalLink,
   };
 };
 
-const captureOrder = async (orderId: string) => {
+const capturePaymentStatus = async (orderId: string) => {
   const token = await getAccessToken();
 
   const captureRes = await axios.post(
@@ -82,9 +80,9 @@ const captureOrder = async (orderId: string) => {
 
   const findBooking = await prisma.booking.findFirst({
     where: { paypalOrderId: orderId },
-  });
+  }); 
 
-  if (captureRes) {
+  if (captureRes?.data?.status == "COMPLETED") {
     await prisma.booking.update({
       where: { id: findBooking?.id },
       data: {
@@ -95,7 +93,6 @@ const captureOrder = async (orderId: string) => {
 
   return;
 };
-
 
 const getBookingsFromDB = async (userId: string) => {
   const bookings = await prisma.booking.findMany({
@@ -272,8 +269,18 @@ const getMonthlyEarnings = async () => {
   });
 
   const monthNames = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
   ];
 
   const chartData = monthNames.map((month, index) => ({
@@ -286,13 +293,13 @@ const getMonthlyEarnings = async () => {
 
 const getServiceWiseBookingCount = async () => {
   const bookingCounts = await prisma.booking.groupBy({
-    by: ['serviceId'],
+    by: ["serviceId"],
     _count: {
       serviceId: true,
-    }    
+    },
   });
- 
-  const serviceIds = bookingCounts.map((item) => item.serviceId); 
+
+  const serviceIds = bookingCounts.map((item) => item.serviceId);
   const services = await prisma.service.findMany({
     where: {
       id: { in: serviceIds },
@@ -302,14 +309,13 @@ const getServiceWiseBookingCount = async () => {
       serviceName: true,
     },
   });
-  const serviceMap = new Map(services.map(s => [s.id, s.serviceName]));
+  const serviceMap = new Map(services.map((s) => [s.id, s.serviceName]));
 
-  return bookingCounts.map(item => ({
-    serviceName: serviceMap.get(item.serviceId) || 'Unknown',
+  return bookingCounts.map((item) => ({
+    serviceName: serviceMap.get(item.serviceId) || "Unknown",
     totalBookings: item._count.serviceId,
   }));
 };
-
 
 export const bookingService = {
   createBookingIntoDB,
@@ -319,5 +325,6 @@ export const bookingService = {
   confirmBookingFromDB,
   cancelBookingFromDB,
   getMonthlyEarnings,
-  getServiceWiseBookingCount
+  getServiceWiseBookingCount,
+  capturePaymentStatus
 };

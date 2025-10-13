@@ -6,6 +6,7 @@ import { bookingController } from "./bookings.controller";
 const router = express.Router();
 
 router.post("/create", auth(UserRole.USER), bookingController.createBooking);
+router.post("/capture-payment/:id", bookingController.capturePaymentStatus);
 router.get("/user-booking", auth(UserRole.USER), bookingController.getUserBookings);
 router.get("/admin-bookings", auth(UserRole.ADMIN), bookingController.getAllBookings);
 router.get("/details/:id", auth(UserRole.USER), bookingController.getBookingDetails);

@@ -38,9 +38,9 @@ export const createPaypalCheckout = async (fee: number) => {
       ],
       application_context: {
         return_url:
-          "https://eze-ifenna-backend.vercel.app/payment-status/success",
+          "https://glamvibe-backend.vercel.app/payment-status/success",
         cancel_url:
-          "https://eze-ifenna-backend.vercel.app/payment-status/cancel",
+          "https://glamvibe-backend.vercel.app/payment-status/cancel",
       },
     },
     {

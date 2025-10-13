@@ -6,6 +6,7 @@ import router from "./app/routes";
 import GlobalErrorHandler from "./app/middlewares/globalErrorHandler";
 import { PrismaClient } from "@prisma/client";
 import path from "path";
+import { paymentSuccess } from "./config/viewRoutes";
 
 const app: Application = express();
 const prisma = new PrismaClient();
@@ -34,6 +35,12 @@ app.get("/", (req: Request, res: Response) => {
 
 // Router setup
 app.use("/api/v1", router);
+
+app.get("/payment-status/success", (req, res) => {
+  const { token } = req.query;
+
+  res.send(paymentSuccess(token as string));
+});
 
 // Global Error Handler
 app.use(GlobalErrorHandler);

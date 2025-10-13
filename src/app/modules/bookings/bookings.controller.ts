@@ -14,6 +14,15 @@ const createBooking = catchAsync(async (req, res) => {
     data: result,
   });
 });
+const capturePaymentStatus = catchAsync(async (req, res) => {
+  const result = await bookingService.capturePaymentStatus(req.params.id);
+  sendResponse(res, {
+    success: true,
+    statusCode: 200,
+    message: "Payment captured successfully",
+    data: result,
+  });
+});
 const getUserBookings = catchAsync(async (req, res) => {
   const result = await bookingService.getBookingsFromDB(req.user.id);
   sendResponse(res, {
@@ -33,7 +42,7 @@ const getBookingDetails = catchAsync(async (req, res) => {
   });
 });
 const getAllBookings = catchAsync(async (req, res) => {
-  const page = parseInt(req.query.page as string) || 1; 
+  const page = parseInt(req.query.page as string) || 1;
   const result = await bookingService.getAllBookingsFromDB(page);
   sendResponse(res, {
     success: true,
@@ -87,5 +96,6 @@ export const bookingController = {
   cancelBooking,
   getAllBookings,
   monthlyEarnings,
-  serviceBookings
+  serviceBookings,
+  capturePaymentStatus
 };
